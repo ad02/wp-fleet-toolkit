@@ -1,0 +1,33 @@
+# Standard plugin list for WordPress sites managed by this toolkit
+
+required:
+  - slug: seopress
+    name: SEOPress
+    category: seo
+  - slug: contact-form-7
+    name: Contact Form 7
+    category: forms
+  - slug: perfmatters
+    name: Perfmatters
+    category: performance
+  - slug: wp-rocket
+    name: WP Rocket
+    category: caching
+  - slug: updraftplus
+    name: UpdraftPlus
+    category: backup
+  - slug: divi-builder
+    name: Divi Builder
+    category: builder
+
+banned:
+  - slug: wordfence
+    reason: "Conflicts with Cloudflare WAF"
+  - slug: nitropack
+    reason: "Incompatible with O2O caching"
+  - slug: all-in-one-seo-pack
+    reason: "Replaced by SEOPress"
+  - slug: yoast-seo
+    reason: "Replaced by SEOPress"
+  - slug: rank-math-seo
+    reason: "Replaced by SEOPress"

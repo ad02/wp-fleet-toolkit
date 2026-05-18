@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "components/kpi_card.html" import kpi_card %}
+{% from "components/badge.html" import badge %}
+
+{% block title %}Audit Report - {{ target }}{% endblock %}
+{% block report_title %}Infrastructure Audit Report{% endblock %}
+{% block subtitle %}O2O, DNS, WAF &amp; Plugin Compliance{% endblock %}
+
+{% block content %}
+<div class="exec-summary">
+  <h2>Audit Summary</h2>
+  <p>{{ summary }}</p>
+</div>
+
+<div class="kpi-grid">
+  {{ kpi_card(sites_audited, "Sites Audited", "", "neutral") }}
+  {{ kpi_card(checks_passed, "Checks Passed", "", "positive") }}
+  {{ kpi_card(issues_found, "Issues Found", "", "negative" if issues_found > 0 else "positive") }}
+  {{ kpi_card(compliance_pct ~ "%", "Compliance", "", "positive" if compliance_pct >= 90 else "negative") }}
+</div>
+
+{% if checks %}
+<div class="section">
+  <h2>Audit Results</h2>
+  <table>
+    <thead><tr><th>Site</th><th>Check</th><th>Result</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for check in checks %}
+      <tr>
+        <td><strong>{{ check.domain }}</strong></td>
+        <td>{{ check.name }}</td>
+        <td>{{ badge("Pass", "success") if check.passed else badge("Fail", "danger") }}</td>
+        <td>{{ check.details }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

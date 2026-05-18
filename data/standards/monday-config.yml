@@ -1,0 +1,13 @@
+# Monday.com board configuration for site status lookups
+
+site_board_id: 0  # Replace with actual board ID
+status_column_id: "status"
+domain_column_id: "text0"
+client_name_column_id: "text1"
+
+status_mapping:
+  "Working on it": "active"
+  "Done": "active"
+  "Notice to Cancel": "cancelling"
+  "Cancelled": "cancelled"
+  "Stuck": "issue"

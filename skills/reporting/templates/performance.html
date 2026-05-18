@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components/kpi_card.html" import kpi_card %}
+{% from "components/badge.html" import badge %}
+
+{% block title %}Performance Report - {{ target }}{% endblock %}
+{% block report_title %}Performance Report{% endblock %}
+{% block subtitle %}Before/After Metrics Comparison{% endblock %}
+
+{% block content %}
+<div class="exec-summary">
+  <h2>Performance Summary</h2>
+  <p>{{ summary }}</p>
+</div>
+
+{% if metrics %}
+<div class="section">
+  <h2>Metrics Comparison</h2>
+  <table>
+    <thead><tr><th>Metric</th><th>Before</th><th>After</th><th>Change</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for m in metrics %}
+      <tr>
+        <td><strong>{{ m.name }}</strong></td>
+        <td>{{ m.before }}</td>
+        <td>{{ m.after }}</td>
+        <td>{{ m.change }}</td>
+        <td>{{ badge("Improved", "success") if m.improved else badge("Declined", "danger") if m.declined else badge("Stable", "info") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if findings %}
+<div class="section">
+  <h2>Key Findings</h2>
+  {% for f in findings %}
+  <div class="issue-item">
+    <div class="issue-severity {{ f.severity }}"></div>
+    <div>{{ f.text }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

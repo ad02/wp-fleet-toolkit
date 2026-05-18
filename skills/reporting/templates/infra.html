@@ -1,0 +1,366 @@
+{# skills/reporting/templates/infra.html #}
+{% extends "base.html" %}
+{% from "components/kpi_card.html" import kpi_card %}
+{% from "components/badge.html" import badge %}
+{% from "components/action_item.html" import action_item %}
+
+{% block title %}Server & Cloudflare Performance Report{% endblock %}
+{% block report_title %}Server & Cloudflare Performance Report{% endblock %}
+{% block subtitle %}{{ period }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.compliance-bar { display:flex; height:32px; border-radius:6px; overflow:hidden; margin:1rem 0; }
+.compliance-bar .segment { display:flex; align-items:center; justify-content:center; color:#fff; font-size:.85rem; font-weight:600; min-width:40px; }
+.compliance-bar .compliant { background:var(--success); }
+.compliance-bar .non-compliant { background:var(--danger); }
+.delta-up { color:var(--danger); }
+.delta-down { color:var(--success); }
+.delta-flat { color:#64748b; }
+.delta-up.positive { color:var(--success); }
+.delta-down.positive { color:var(--danger); }
+.baseline-note { background:#f0f9ff; border-left:4px solid var(--secondary); padding:1rem; margin:1rem 0; border-radius:0 6px 6px 0; }
+.data-issues { background:#fffbeb; border-left:4px solid var(--warning); padding:1rem; margin:1rem 0; border-radius:0 6px 6px 0; font-size:.9rem; }
+.exec-summary p { font-size:1.05rem; line-height:1.7; margin-bottom:.5rem; }
+.acct-table tr td:first-child { white-space:nowrap; }
+.alert-flag { background:var(--surface); border-left:3px solid var(--warning); padding:.6rem 1rem; margin:.5rem 0; border-radius:0 4px 4px 0; font-size:.95rem; }
+.alert-flag strong { color:var(--primary); }
+.section-divider { border:0; border-top:2px solid var(--border); margin:2.5rem 0; }
+
+/* PDF page break control */
+@media print {
+  .section { page-break-inside: avoid; break-inside: avoid; }
+  h2, h3 { page-break-after: avoid; break-after: avoid; }
+  table { page-break-inside: avoid; break-inside: avoid; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  .kpi-grid { page-break-inside: avoid; break-inside: avoid; }
+  .exec-summary { page-break-inside: avoid; break-inside: avoid; }
+  .action-item { page-break-inside: avoid; break-inside: avoid; }
+  .alert-flag { page-break-inside: avoid; break-inside: avoid; }
+  .compliance-bar { page-break-inside: avoid; break-inside: avoid; }
+  .section-divider { page-break-before: auto; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+
+{# ---------- Executive Summary ---------- #}
+<div class="exec-summary">
+  <h2>Executive Summary</h2>
+  <p>{{ executive_summary }}</p>
+</div>
+
+{# ---------- Scope Note ---------- #}
+<p style="font-size:.9rem; color:var(--muted); margin-bottom:2rem;">This report covers active and in-progress sites only. Cancelled accounts are excluded. Data sourced from WP Engine API, Cloudflare API, and Monday.com.</p>
+
+{# ---------- KPI Row ---------- #}
+<div class="kpi-grid">
+  {{ kpi_card(
+      site_status.active + site_status.cancelling if site_status else cf.total_zones,
+      "Active Sites",
+      "",
+      "neutral"
+  ) }}
+  {% set o2o_delta = deltas.cloudflare.compliance_pct if has_previous else None %}
+  {% set o2o_changed = o2o_delta and o2o_delta.direction is defined and o2o_delta.direction != "flat" %}
+  {{ kpi_card(
+      cf.compliance_pct ~ "%",
+      "O2O Compliance",
+      o2o_delta | delta_fmt_pct if o2o_changed else "",
+      o2o_delta | delta_class("positive") if o2o_changed else "neutral"
+  ) }}
+  {{ kpi_card(
+      (cf_analytics.cache_hit_rate ~ "%") if cf_analytics and cf_analytics.cache_hit_rate is defined else "N/A",
+      "Avg Cache Hit Rate",
+      "",
+      "positive" if cf_analytics and cf_analytics.cache_hit_rate is defined and cf_analytics.cache_hit_rate >= 50 else "neutral"
+  ) }}
+  {{ kpi_card(
+      mainwp.total_updates if mainwp and mainwp.total_updates is defined else "N/A",
+      "Pending Updates",
+      "",
+      "positive" if mainwp and mainwp.total_updates is defined and mainwp.total_updates == 0 else "negative" if mainwp and mainwp.total_updates is defined and mainwp.total_updates > 0 else "neutral"
+  ) }}
+</div>
+
+{# ================================================================== #}
+{# SECTION 1: O2O PROJECT STATUS                                      #}
+{# ================================================================== #}
+<hr class="section-divider">
+<div class="section">
+  <h2>O2O Project Status</h2>
+
+  {# Compliance bar #}
+  {% if cf.total_zones > 0 %}
+  <div class="compliance-bar">
+    <div class="segment compliant" style="width:{{ (cf.o2o_compliant / cf.total_zones * 100) | round(1) }}%">{{ cf.o2o_compliant }} compliant</div>
+    <div class="segment non-compliant" style="width:{{ (cf.o2o_non_compliant / cf.total_zones * 100) | round(1) }}%">{{ cf.o2o_non_compliant }} non-compliant</div>
+  </div>
+  {% endif %}
+
+  {# O2O Baseline Improvement #}
+  {% if o2o_baseline and o2o_baseline.date is defined and o2o_improvement %}
+  <h3>Improvement Since Last Audit</h3>
+  <p style="font-size:.9rem; color:var(--muted);">Comparing current results to the audit on {{ o2o_baseline.date[:10] }}.</p>
+  <table>
+    <thead><tr><th>Check</th><th>Previous Failures</th><th>Current Failures</th><th>Change</th></tr></thead>
+    <tbody>
+    {% for check in o2o_improvement %}
+      <tr>
+        <td>{{ check.label }}</td>
+        <td>{{ check.previous }}</td>
+        <td>{{ check.current }}</td>
+        <td style="color:{{ 'var(--success)' if check.improved else 'var(--danger)' if check.worsened else 'var(--muted)' }};">
+          {{ check.change_text }}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h3>Compliance by Account</h3>
+  <table class="acct-table">
+    <thead>
+      <tr><th>Account</th><th>Zones</th><th>Compliant</th><th>Non-Compliant</th><th>Compliance</th></tr>
+    </thead>
+    <tbody>
+    {% for name, acct in cf_by_account_sorted %}
+      <tr>
+        <td><strong>{{ name }}</strong></td>
+        <td>{{ acct.total_zones }}</td>
+        <td>{{ acct.compliant }}</td>
+        <td>{{ acct.non_compliant }}</td>
+        <td>{{ badge(acct.compliance_pct ~ "%", "success" if acct.compliance_pct >= 80 else "warning" if acct.compliance_pct >= 50 else "danger") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ================================================================== #}
+{# SECTION 2: CLOUDFLARE PERFORMANCE                                   #}
+{# ================================================================== #}
+<hr class="section-divider">
+<div class="section">
+  <h2>Cloudflare Performance</h2>
+
+  <h3>Cache Performance</h3>
+  {% if cf_analytics and cf_analytics.sampled_zones > 0 %}
+  <p>Over the past 7 days across {{ cf_analytics.sampled_zones }} sampled zones: <strong>{{ cf_analytics.est_fleet_requests_7d | format_number }}</strong> total requests, <strong>{{ cf_analytics.cache_hit_rate }}%</strong> served from Cloudflare edge cache, reducing origin server load. <strong>{{ cf_analytics.est_fleet_threats_7d | format_number }}</strong> threats blocked before reaching your servers.</p>
+  {% else %}
+  <p style="color:var(--muted);">Cache analytics unavailable for this report period.</p>
+  {% endif %}
+
+  {# Bot Protection #}
+  <h3>Bot Protection</h3>
+  {% set waf_missing = namespace(count=0) %}
+  {% for check in cf.top_failing_checks %}
+    {% if check.name == "waf_non_us_challenge" %}
+      {% set waf_missing.count = check.count %}
+    {% endif %}
+  {% endfor %}
+  {% set waf_protected = cf.total_zones - waf_missing.count %}
+  {% set waf_pct = (waf_protected / cf.total_zones * 100) | round(0) | int if cf.total_zones > 0 else 0 %}
+  {% if waf_missing.count > 0 %}
+  <p><strong>{{ waf_pct }}% coverage</strong> — {{ waf_protected }} of {{ cf.total_zones }} zones have the non-US bot challenge WAF rule active, blocking suspicious international traffic before it reaches the origin server. {{ waf_missing.count }} zones still need this rule deployed.</p>
+  {% else %}
+  <p style="color:var(--success);"><strong>100% coverage</strong> — All {{ cf.total_zones }} zones have the non-US bot challenge WAF rule active. International bot traffic is being challenged across the fleet.</p>
+  {% endif %}
+
+  {# O2O Effectiveness Note #}
+  <h3>O2O Effectiveness</h3>
+  <p>Sites running full O2O benefit from edge caching, reduced origin requests, faster SSL handshakes via Smart Tiered Cache, and HSTS security headers. Currently <strong>{{ cf.o2o_compliant }} of {{ cf.total_zones }} zones</strong> are fully configured. Bringing remaining zones into compliance will further reduce server load and improve page speed fleet-wide.</p>
+
+  {% if cf.top_failing_checks %}
+  <h3>Most Common Configuration Issues</h3>
+  <table>
+    <thead>
+      <tr><th>Issue</th><th>Affected Sites</th><th>Impact</th></tr>
+    </thead>
+    <tbody>
+    {% for check in cf.top_failing_checks[:5] %}
+      <tr>
+        <td>{{ check.label }}</td>
+        <td>{{ check.count }} of {{ cf.total_zones }}</td>
+        <td>{{ badge("High", "danger") if check.count > cf.total_zones * 0.3 else badge("Medium", "warning") if check.count > cf.total_zones * 0.1 else badge("Low", "info") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+{# ================================================================== #}
+{# SECTION 3: PLUGIN & THEME MAINTENANCE                               #}
+{# ================================================================== #}
+{% if mainwp and mainwp.total_updates is defined %}
+<hr class="section-divider">
+<div class="section">
+  <h2>Plugin & Theme Maintenance</h2>
+  <p style="font-size:.9rem; color:var(--muted);">{{ mainwp.total_managed }} sites managed in MainWP. {{ mainwp.sites_up_to_date }} sites ({{ mainwp.up_to_date_pct }}%) are fully up to date.</p>
+
+  {% if mainwp.total_updates == 0 %}
+  <p style="color:var(--success);"><strong>All up to date.</strong> No pending plugin, theme, or core updates across the fleet.</p>
+  {% else %}
+  <div class="kpi-grid">
+    {{ kpi_card(mainwp.total_managed, "Sites Managed", "", "neutral") }}
+    {{ kpi_card(mainwp.up_to_date_pct ~ "%", "Up to Date", "", "positive" if mainwp.up_to_date_pct >= 90 else "neutral") }}
+    {{ kpi_card(mainwp.total_updates, "Pending Updates", "", "negative" if mainwp.total_updates > 20 else "neutral") }}
+    {{ kpi_card(mainwp.by_type.core, "Core Updates", "", "negative" if mainwp.by_type.core > 0 else "neutral") }}
+  </div>
+
+  {% if mainwp.top_plugins %}
+  <h3>Plugins Needing Updates</h3>
+  <table>
+    <thead>
+      <tr><th>Plugin</th><th>Sites Affected</th></tr>
+    </thead>
+    <tbody>
+    {% for p in mainwp.top_plugins %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>{{ p.count }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% set sites_needing_attention = mainwp.top_sites | selectattr("count", "greaterthan", 2) | list %}
+  {% if sites_needing_attention %}
+  <h3>Sites With Most Pending Updates</h3>
+  <table>
+    <thead>
+      <tr><th>Site</th><th>Pending Updates</th></tr>
+    </thead>
+    <tbody>
+    {% for s in sites_needing_attention %}
+      <tr>
+        <td><strong>{{ s.name }}</strong></td>
+        <td>{{ badge(s.count, "danger" if s.count > 10 else "warning" if s.count > 5 else "info") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+{# ================================================================== #}
+{# SECTION 4: WP ENGINE SERVER HEALTH                                  #}
+{# ================================================================== #}
+<hr class="section-divider">
+<div class="section">
+  <h2>WP Engine Server Health</h2>
+
+  <h3>Account Overview</h3>
+  <table class="acct-table">
+    <thead>
+      <tr>
+        <th>Account</th>
+        <th>Environments</th>
+        <th>Largest DB</th>
+        <th>Flagged</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for name, acct in wpe.by_account.items() %}
+      <tr>
+        <td><strong>{{ name }}</strong></td>
+        <td>{{ acct.total_installs }}</td>
+        <td>{{ badge(acct.max_db_mb ~ " MB", "danger" if acct.max_db_mb > 500 else "warning" if acct.max_db_mb > 200 else "info") }}</td>
+        <td>
+          {% if acct.cpu_usage.warning_count + acct.cpu_usage.critical_count > 0 %}
+            {{ badge(acct.cpu_usage.warning_count + acct.cpu_usage.critical_count, "warning") }}
+          {% else %}
+            {{ badge("OK", "success") }}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if wpe.top_db_sites %}
+  <h3>Largest Databases</h3>
+  <p style="font-size:.9rem; color:var(--muted);">Sites over 100 MB. Large databases impact backup times and query performance.</p>
+  <table>
+    <thead>
+      <tr><th>Site</th><th>Account</th><th>DB Size</th></tr>
+    </thead>
+    <tbody>
+    {% for site in wpe.top_db_sites %}
+      <tr>
+        <td><strong>{{ site.name }}</strong></td>
+        <td>{{ site.account }}</td>
+        <td>{{ badge(site.db_mb ~ " MB", "danger" if site.db_mb > 500 else "warning" if site.db_mb > 200 else "info") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {# Infrastructure Alerts #}
+  {% if wpe_alerts %}
+  <h3>Infrastructure Alerts</h3>
+  <p style="font-size:.9rem; color:var(--muted);">Sites flagged by WP Engine for exceeding resource thresholds.</p>
+  {% for alert in wpe_alerts %}
+  <div class="alert-flag">
+    <strong>{{ alert.install }}</strong> ({{ alert.account }}) &mdash; {{ alert.reason }}
+  </div>
+  {% endfor %}
+  {% else %}
+  <h3>Infrastructure Alerts</h3>
+  <p style="color:var(--success);"><strong>No alerts.</strong> All sites are within WP Engine resource thresholds.</p>
+  {% endif %}
+
+  {# PHP Errors #}
+  <h3>PHP Errors</h3>
+  {% if php_errors %}
+  <p style="font-size:.9rem; color:var(--muted);">PHP errors detected via SSH on flagged and high-resource sites.</p>
+  <table>
+    <thead>
+      <tr><th>Site</th><th>Account</th><th>Fatal Errors</th><th>Total Errors</th></tr>
+    </thead>
+    <tbody>
+    {% for site in php_errors %}
+      <tr>
+        <td><strong>{{ site.install }}</strong></td>
+        <td>{{ site.account }}</td>
+        <td>{{ badge(site.fatals, "danger") if site.fatals > 0 else badge(0, "success") }}</td>
+        <td>{{ badge(site.errors, "warning" if site.errors > 10 else "info") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:var(--success);"><strong>No PHP errors detected</strong> on checked sites.</p>
+  {% endif %}
+</div>
+
+{# ================================================================== #}
+{# SECTION 5: ACTION ITEMS                                             #}
+{# ================================================================== #}
+<hr class="section-divider">
+{% if action_items %}
+<div class="section">
+  <h2>Action Items</h2>
+  {% for item in action_items %}
+    {{ action_item(item.priority, item.text) }}
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ---------- Data Collection Issues ---------- #}
+{% if collection_errors %}
+<div class="data-issues">
+  <strong>Note:</strong> {{ collection_errors | length }} site(s) could not be reached during data collection.
+</div>
+{% endif %}
+
+{% endblock %}

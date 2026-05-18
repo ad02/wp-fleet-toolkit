@@ -1,0 +1,6 @@
+{% macro action_item(priority, text) %}
+<div class="action-item">
+  <span class="action-priority {{ priority | lower }}">{{ priority | upper }}</span>
+  <div>{{ text }}</div>
+</div>
+{% endmacro %}

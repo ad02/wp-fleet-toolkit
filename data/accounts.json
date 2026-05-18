@@ -1,0 +1,15 @@
+{
+  "_comment": "Example WP Engine account roster. Replace with your real account UUIDs.",
+  "wpengine": {
+    "account-1": {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "label": "account-1",
+      "site_count": 100
+    },
+    "account-2": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "label": "account-2",
+      "site_count": 50
+    }
+  }
+}

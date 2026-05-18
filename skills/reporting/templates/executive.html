@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "components/kpi_card.html" import kpi_card %}
+{% from "components/action_item.html" import action_item %}
+
+{% block title %}Executive Summary - {{ target }}{% endblock %}
+{% block report_title %}Executive Summary{% endblock %}
+{% block subtitle %}{{ target }} — Key Metrics &amp; Action Items{% endblock %}
+
+{% block content %}
+<div class="exec-summary">
+  <h2>Overview</h2>
+  <p>{{ summary }}</p>
+</div>
+
+{% if kpis %}
+<div class="kpi-grid" style="grid-template-columns: repeat({{ kpis|length if kpis|length <= 4 else 4 }}, 1fr);">
+  {% for kpi in kpis %}
+    {{ kpi_card(kpi.value, kpi.label, kpi.get("delta", ""), kpi.get("delta_class", "neutral")) }}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if highlights %}
+<div class="section">
+  <h2>Highlights</h2>
+  {% for h in highlights %}
+  <div class="issue-item">
+    <div class="issue-severity {{ h.get('severity', 'low') }}"></div>
+    <div><strong>{{ h.title }}</strong> — {{ h.detail }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if action_items %}
+<div class="section">
+  <h2>Action Items</h2>
+  {% for item in action_items %}
+    {{ action_item("P" ~ item.priority, item.text) }}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

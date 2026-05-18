@@ -1,0 +1,35 @@
+<!-- This page has intentional SEO issues for testing -->
+<html>
+<head>
+    <title>Test Page | Test Site | More Words to Make Title Too Long Over Sixty Characters Limit</title>
+    <meta name="description" content="Short">
+    <meta name="description" content="Duplicate meta description that is also here">
+    <link rel="canonical" href="http://old-wordpress-domain.com/test-page">
+    <meta property="og:url" content="http://old-wordpress-domain.com/test-page">
+    <meta property="og:title" content="">
+</head>
+<body>
+    <h2>No H1 on this page, starts with H2</h2>
+    <h1>First H1</h1>
+    <h1>Second H1 — duplicate!</h1>
+
+    <a href="https://example.com/missing-page">Broken internal</a>
+    <a href="http://example.com/mixed-content">HTTP link on HTTPS page</a>
+    <a href="/page with spaces/here">Spaces in URL</a>
+    <a href="">Empty link</a>
+    <a href="https://external.com" target="_blank">Missing noopener</a>
+    <a href="#">Click here</a>
+
+    <img src="/images/photo.jpg">
+    <img src="http://old-wordpress-domain.com/wp-content/uploads/hero.jpg" alt="">
+    <img src="/images/logo.png" alt="A very long alt text description that goes on and on and on and on to exceed the recommended one hundred character limit for image alternative text">
+
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"LocalBusiness","name":"Test Biz"
+    </script>
+
+    <a href="/wp-admin/">WP Admin Link</a>
+    <a href="/wp-login.php">WP Login Link</a>
+    <link rel="stylesheet" href="http://example.com/style.css">
+</body>
+</html>

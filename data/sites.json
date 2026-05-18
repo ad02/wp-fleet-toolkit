@@ -1,0 +1,23 @@
+{
+  "_comment": "Example site roster shape. Generated at runtime from WP Engine API (see roster.py).",
+  "_schema": {
+    "install_name": "WP Engine install name (string)",
+    "primary_domain": "Primary domain for the install (string)",
+    "account": "WP Engine account label (string)",
+    "environment": "prod | stg | dev"
+  },
+  "sites": [
+    {
+      "install_name": "example1prd",
+      "primary_domain": "example-one.com",
+      "account": "account-1",
+      "environment": "prod"
+    },
+    {
+      "install_name": "example2prd",
+      "primary_domain": "example-two.com",
+      "account": "account-2",
+      "environment": "prod"
+    }
+  ]
+}

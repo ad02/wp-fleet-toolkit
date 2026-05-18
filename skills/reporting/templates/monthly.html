@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "components/kpi_card.html" import kpi_card %}
+{% from "components/badge.html" import badge %}
+{% from "components/action_item.html" import action_item %}
+
+{% block title %}Monthly Report - {{ month }}{% endblock %}
+{% block report_title %}Monthly Operations Report{% endblock %}
+{% block subtitle %}Infrastructure, Security &amp; Compliance Overview{% endblock %}
+
+{% block content %}
+<div class="exec-summary">
+  <h2>Executive Summary</h2>
+  <p>{{ summary }}</p>
+</div>
+
+<div class="kpi-grid">
+  {{ kpi_card(total_installs, "Production Installs", "across " ~ account_count ~ " accounts", "neutral") }}
+  {{ kpi_card(total_zones, "CF Zones Active", "", "neutral") }}
+  {{ kpi_card(compliance_pct ~ "%", "O2O Compliance", "", "positive" if compliance_pct >= 90 else "negative") }}
+  {{ kpi_card(critical_issues, "Critical Issues", "", "positive" if critical_issues == 0 else "negative") }}
+</div>
+
+{% if drift_items %}
+<div class="section">
+  <h2>Configuration Drift Detected</h2>
+  <table>
+    <thead><tr><th>Site</th><th>Issue</th><th>Severity</th></tr></thead>
+    <tbody>
+    {% for item in drift_items %}
+      <tr>
+        <td><strong>{{ item.domain }}</strong></td>
+        <td>{{ item.issue }}</td>
+        <td>{{ badge(item.severity, "danger" if item.severity == "critical" else "warning") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if action_items %}
+<div class="section">
+  <h2>Action Items</h2>
+  {% for item in action_items %}
+    {{ action_item(item.priority, item.text) }}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
